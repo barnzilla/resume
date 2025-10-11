@@ -85,7 +85,7 @@ svymean(
 We expect the degrees of freedom attached to the `svyrep.design` object to be passed and used in downstream objects and operations (e.g., `svyrep.design` > `svymean()` > `svrepstat` > `stats::confint()`). Without being very familiar with the `survey` package, we think that something like:
 
 * attaching the degrees of freedom value from the `svyrep.design` object to the `svrepstat` object that is returned from `svymean()` (as an attribute; see line 97 below), and
-* setting the `df` parameter in `confint.svrepstat` to this attribute by default (see line 111 below)
+* setting the `df` parameter in `confint.svrepstat` to this attribute by default (see line 110 below)
 
 would lead to the behaviour we expect:
 

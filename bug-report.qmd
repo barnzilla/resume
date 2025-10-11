@@ -1,0 +1,110 @@
+---
+title: "Bug report: unexpected behaviour when a svyrep.design object is filtered"
+author: "Joel Barnes, Isabelle Michaud"
+date: "today"
+format:
+  html:
+    page-layout: full
+    toc: true
+    toc-location: left
+    toc-expand: true
+    code-line-numbers: true
+editor: source
+execute:
+  warning: false
+  message: false
+embed-resources: true
+---
+
+## Issue
+
+We have noticed that when we specify a survey design using `svrepdesign()` and manually set the `degf` parameter, the `degf` value changes unexpectedly and without notice if the survey design is filtered. The value changes to the number of replicate weights minus one.
+
+## Steps to reproduce the issue
+
+```{r}
+# Load survey package
+library(survey)
+
+# Load dataset
+data(scd)
+
+# Create rep weights
+repweights <- 2 * cbind(
+  c(1,0,1,0,1,0), 
+  c(1,0,0,1,0,1), 
+  c(0,1,1,0,0,1),
+  c(0,1,0,1,1,0)
+)
+
+# Specify survey design
+# Manually set degrees of freedom to 2
+scdrep <- svrepdesign(
+  data = scd, 
+  type = "BRR", 
+  repweights = repweights, 
+  combined.weights = FALSE,
+  degf = 2
+)
+
+# Print degrees of freedom attached to svyrep.design object
+scdrep$degf
+
+# Filter survey design 
+scdrep <- subset(
+  x = scdrep,
+  arrests >= 100
+)
+
+# Print degrees of freedom attached to svyrep.design object
+scdrep$degf
+```
+
+## Expected behaviour
+
+We expect the degrees of freedom attached to the `svyrep.design` object to remain untouched when the object is passed into `subset()`. Without being very familiar with the `survey` package, we think the <a href="https://github.com/cran/survey/blob/master/R/surveyrep.R#L678" target="_blank">`subset.svyrep.design()` method</a> is perhaps the source of the issue. If we modify that method slightly (see lines 3-4 and 10-11 below), we can filter a `svyrep.design` object and get the behaviour we expect: 
+
+```{r}
+# Load subset.svyrep.design method with bugfix
+subset.svyrep.design <- function(x,subset,...){
+  # Store degrees of freedom attached to incoming x
+  degf <- x$degf
+  e <- substitute(subset)
+  r <- eval(e, x$variables, parent.frame())
+  r <- r & !is.na(r) 
+  x <- x[r,]
+  x$call <- sys.call(-1)
+  # Attach stored degrees of freedom to 
+  x$degf <- degf
+  x
+}
+
+# Specify survey design
+# Manually set degrees of freedom to 2
+scdrep <- svrepdesign(
+  data = scd, 
+  type = "BRR", 
+  repweights = repweights, 
+  combined.weights = FALSE,
+  degf = 2
+)
+
+# Print degrees of freedom attached to svyrep.design object
+scdrep$degf
+
+# Filter survey design 
+scdrep <- subset(
+  x = scdrep,
+  arrests >= 100
+)
+
+# Print degrees of freedom attached to svyrep.design object
+scdrep$degf
+```
+
+## Environment
+
+* Microsoft Windows 11 Pro
+* RStudio 2023.06.1 Build 524
+* R 4.3.1
+* `survey` R package v4.4-8
